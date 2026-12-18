@@ -173,9 +173,12 @@ class Caixa extends AbstractBoleto implements BoletoContract
      */
     public function getAgenciaCodigoBeneficiario()
     {
-        return $this->getAgencia() . ' / ' .
-            $this->getCodigoCliente() . '-' .
-            Util::modulo11($this->getCodigoCliente());
+        $codigo = (string) $this->getCodigoCliente();
+        $beneficiario = strlen(Util::onlyNumbers($codigo)) === 7
+            ? Util::numberFormatGeral($codigo, 7)
+            : $codigo . '-' . Util::modulo11($codigo);
+
+        return $this->getAgencia() . ' / ' . $beneficiario;
     }
 
     /**
@@ -210,10 +213,12 @@ class Caixa extends AbstractBoleto implements BoletoContract
         }
 
         $nossoNumero = Util::numberFormatGeral($this->gerarNossoNumero(), 17);
-        $beneficiario = Util::numberFormatGeral($this->getCodigoCliente(), 6);
-        $beneficiario .= Util::modulo11($beneficiario);
-        if ($this->getCodigoCliente() > 1100000) {
-            $beneficiario = Util::numberFormatGeral($this->getCodigoCliente(), 7);
+        $codigoCliente = (string) $this->getCodigoCliente();
+        if (strlen(Util::onlyNumbers($codigoCliente)) === 7 || (int) $codigoCliente > 1100000) {
+            $beneficiario = Util::numberFormatGeral($codigoCliente, 7);
+        } else {
+            $beneficiario = Util::numberFormatGeral($codigoCliente, 6);
+            $beneficiario .= Util::modulo11($beneficiario);
         }
 
         $campoLivre = $beneficiario;
@@ -245,9 +250,9 @@ class Caixa extends AbstractBoleto implements BoletoContract
             'codigoCliente7'  => substr($campoLivre, 0, 7),
             'codigoCliente'   => substr($campoLivre, 0, 6),
             'carteira'        => substr($campoLivre, 10, 1),
-            'nossoNumero'     => substr($campoLivre, 7, 3) . substr($campoLivre, 11, 3) . substr($campoLivre, 15, 8),
-            'nossoNumeroDv'   => substr($campoLivre, 23, 1),
-            'nossoNumeroFull' => substr($campoLivre, 7, 3) . substr($campoLivre, 11, 3) . substr($campoLivre, 15, 8),
+            'nossoNumero'     => substr($campoLivre, 7, 3) . substr($campoLivre, 11, 3) . substr($campoLivre, 15, 9),
+            'nossoNumeroDv'   => substr($campoLivre, 24, 1),
+            'nossoNumeroFull' => substr($campoLivre, 7, 3) . substr($campoLivre, 11, 3) . substr($campoLivre, 15, 9),
         ];
     }
 }

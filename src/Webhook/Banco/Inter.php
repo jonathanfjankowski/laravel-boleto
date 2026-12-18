@@ -31,8 +31,8 @@ class Inter extends AbstractWebhook
             $boleto->setOcorrenciaTipo(
                 match (Arr::get($item, 'situacao')) {
                     'A_RECEBER' => Boleto::OCORRENCIA_ENTRADA,
-                    'PAGO', 'MARCADO_RECEBIDO', 'RECEBIDO' => Boleto::OCORRENCIA_LIQUIDADA,
-                    'CANCELADO', 'EXPIRADO' => Boleto::OCORRENCIA_BAIXADA,
+                    'PAGO', 'MARCADO_RECEBIDO', 'RECEBIDO', 'CONCLUIDA', 'CONCLUIDA_POR_OUTRO_ARRANJO' => Boleto::OCORRENCIA_LIQUIDADA,
+                    'CANCELADO', 'EXPIRADO', 'REMOVIDA_PELO_USUARIO_RECEBEDOR', 'REMOVIDA_PELO_PSP', 'REMOVIDA_PELO_PSP_BOLETO' => Boleto::OCORRENCIA_BAIXADA,
                     default => Boleto::OCORRENCIA_OUTROS,
                 }
             );

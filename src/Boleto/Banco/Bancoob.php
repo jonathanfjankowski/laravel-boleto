@@ -78,6 +78,36 @@ class Bancoob extends AbstractBoleto implements BoletoContract
     protected $convenio;
 
     /**
+     * Número da parcela (3 dígitos no campo livre Sicoob).
+     *
+     * @var int
+     */
+    protected $numeroParcela = 1;
+
+    /**
+     * Define o número da parcela.
+     *
+     * @param int $numeroParcela
+     * @return Bancoob
+     */
+    public function setNumeroParcela($numeroParcela)
+    {
+        $this->numeroParcela = max(1, (int) $numeroParcela);
+
+        return $this;
+    }
+
+    /**
+     * Retorna o número da parcela.
+     *
+     * @return int
+     */
+    public function getNumeroParcela()
+    {
+        return $this->numeroParcela;
+    }
+
+    /**
      * Define o número do convênio. Sempre use string pois a quantidade de caracteres é validada.
      *
      * @param string $convenio
@@ -139,7 +169,7 @@ class Bancoob extends AbstractBoleto implements BoletoContract
         $campoLivre .= Util::numberFormatGeral($this->getCarteira(), 2);
         $campoLivre .= Util::numberFormatGeral($this->getConvenio(), 7);
         $campoLivre .= Util::numberFormatGeral($nossoNumero, 8);
-        $campoLivre .= Util::numberFormatGeral(1, 3); //Numero da parcela - Não implementado
+        $campoLivre .= Util::numberFormatGeral($this->getNumeroParcela(), 3);
 
         return $this->campoLivre = $campoLivre;
     }

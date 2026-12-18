@@ -60,6 +60,9 @@ class Itau extends AbstractRemessa implements RemessaContract
         $this->boletos[] = $boleto;
         $this->segmentoP($boleto);
         $this->segmentoQ($boleto);
+        if ($boleto->getMulta() > 0) {
+            $this->segmentoR($boleto);
+        }
         if ($boleto->getSacadorAvalista()) {
             $this->segmentoY($boleto);
         }
@@ -115,11 +118,11 @@ class Itau extends AbstractRemessa implements RemessaContract
         $this->add(107, 108, Util::formatCnab('9', $boleto->getEspecieDocCodigo(), 2));
         $this->add(109, 109, Util::formatCnab('9', $boleto->getAceite(), 1));
         $this->add(110, 117, $boleto->getDataDocumento()->format('dmY'));
-        $this->add(118, 118, '0');
-        $this->add(119, 126, $boleto->getDataVencimento()->format('dmY'));
-        $this->add(127, 141, Util::formatCnab('9', $boleto->getMoraDia(), 15, 2)); //Valor da mora/dia ou Taxa mensal
-        $this->add(142, 142, '0');
-        $this->add(143, 150, $boleto->getDesconto() > 0 ? $boleto->getDataDesconto()->format('dmY') : '00000000');
+        $this->add(118, 118, $boleto->getMoraDia() > 0 ? '1' : '0'); // 1 = Valor por dia, 0 = Isento
+        $this->add(119, 126, $boleto->getMoraDia() > 0 ? $boleto->getDataVencimento()->copy()->addDays(max(0, (int) $boleto->getJurosApos()))->format('dmY') : '00000000');
+        $this->add(127, 141, Util::formatCnab('9', $boleto->getMoraDia(), 15, 2)); //Valor da mora/dia
+        $this->add(142, 142, $boleto->getDesconto() > 0 ? '1' : '0');
+        $this->add(143, 150, ($boleto->getDesconto() > 0 && $boleto->getDataDesconto()) ? $boleto->getDataDesconto()->format('dmY') : '00000000');
         $this->add(151, 165, Util::formatCnab('9', $boleto->getDesconto(), 15, 2));
         $this->add(166, 180, Util::formatCnab('9', 0, 15, 2));
         $this->add(181, 195, Util::formatCnab('9', 0, 15, 2));
@@ -192,6 +195,50 @@ class Itau extends AbstractRemessa implements RemessaContract
     }
 
     /**
+     * Segmento R (Opcional - Multa) conforme padrão FEBRABAN 240.
+     *
+     * @param BoletoContract $boleto
+     *
+     * @return Itau
+     * @throws ValidationException
+     */
+    public function segmentoR(BoletoContract $boleto)
+    {
+        $this->iniciaDetalhe();
+        $this->add(1, 3, Util::onlyNumbers($this->getCodigoBanco()));
+        $this->add(4, 7, '0001');
+        $this->add(8, 8, '3');
+        $this->add(9, 13, Util::formatCnab('9', $this->iRegistrosLote, 5));
+        $this->add(14, 14, 'R');
+        $this->add(15, 15, '');
+        $this->add(16, 17, self::OCORRENCIA_REMESSA);
+        if ($boleto->getStatus() == $boleto::STATUS_BAIXA) {
+            $this->add(16, 17, self::OCORRENCIA_PEDIDO_BAIXA);
+        }
+        if ($boleto->getStatus() == $boleto::STATUS_ALTERACAO) {
+            $this->add(16, 17, self::OCORRENCIA_ALT_OUTROS_DADOS);
+        }
+        if ($boleto->getStatus() == $boleto::STATUS_ALTERACAO_DATA) {
+            $this->add(16, 17, self::OCORRENCIA_ALT_VENCIMENTO);
+        }
+        if ($boleto->getStatus() == $boleto::STATUS_CUSTOM) {
+            $this->add(16, 17, sprintf('%2.02s', $boleto->getComando()));
+        }
+        $this->add(18, 18, '0');
+        $this->add(19, 26, '00000000');
+        $this->add(27, 41, '000000000000000');
+        $this->add(42, 42, '0');
+        $this->add(43, 50, '00000000');
+        $this->add(51, 65, '000000000000000');
+        $this->add(66, 66, $boleto->getMulta() > 0 ? '2' : '0'); // 0 = ISENTO | 1 = VALOR FIXO | 2 = PERCENTUAL
+        $this->add(67, 74, $boleto->getMulta() > 0 ? $boleto->getDataVencimento()->copy()->addDays((int) $boleto->getMultaApos())->format('dmY') : '00000000');
+        $this->add(75, 89, Util::formatCnab('9', $boleto->getMulta(), 15, 2));
+        $this->add(90, 240, '');
+
+        return $this;
+    }
+
+    /**
      * @param BoletoContract $boleto
      *
      * @return Itau
@@ -258,7 +305,7 @@ class Itau extends AbstractRemessa implements RemessaContract
         $this->add(143, 143, 1);
         $this->add(144, 151, $this->getDataRemessa('dmY'));
         $this->add(152, 157, date('His'));
-        $this->add(158, 163, '000000');
+        $this->add(158, 163, Util::formatCnab('9', $this->getIdremessa(), 6));
         $this->add(164, 166, '040');
         $this->add(167, 171, '00000');
         $this->add(172, 225, '');
