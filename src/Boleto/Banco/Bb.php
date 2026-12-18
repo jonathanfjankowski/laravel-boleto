@@ -234,11 +234,11 @@ class Bb extends AbstractBoleto implements BoletoContract
             $convenio = substr($campoLivre, 6, 7);
             $nossoNumero = substr($campoLivre, 13, 10);
         }
-        if ($convenio == '0000000' && in_array(substr($campoLivre, -2), ['16', '18'])) {
+        if ($convenio == '000000' && in_array(substr($campoLivre, -2), ['16', '18'])) {
             $convenio = substr($campoLivre, 0, 4);
             $nossoNumero = substr($campoLivre, 4, 7);
         }
-        if ($convenio == '0000000' && ! in_array(substr($campoLivre, -2), ['16', '18'])) {
+        if ($convenio == '000000' && ! in_array(substr($campoLivre, -2), ['16', '18'])) {
             $convenio = null;
             $nossoNumero = substr($campoLivre, 0, 17);
         }

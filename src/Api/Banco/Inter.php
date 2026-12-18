@@ -41,19 +41,23 @@ class Inter extends AbstractAPI
             throw new ValidationException('Versão 1 e 2 da API foi descontinuada');
         }
 
-        if (! Storage::exists('laravel_boleto')) {
-            Storage::makeDirectory('laravel_boleto');
-        }
-        $this->setTokenStore(
-            AbstractAPI::fileTokenStore(
-                storage_path(
-                    sprintf(
-                        'app/laravel_boleto/api_inter_token_%s.json',
-                        Util::onlyAlphanumber(Arr::get($params, 'client_id') ?: Arr::get($params, 'clientId'))
+        if (isset($params['tokenStore']) && is_callable($params['tokenStore'])) {
+            $this->setTokenStore($params['tokenStore']);
+        } else {
+            if (! Storage::exists('laravel_boleto')) {
+                Storage::makeDirectory('laravel_boleto');
+            }
+            $this->setTokenStore(
+                AbstractAPI::fileTokenStore(
+                    storage_path(
+                        sprintf(
+                            'app/laravel_boleto/api_inter_token_%s.json',
+                            Util::onlyAlphanumber(Arr::get($params, 'client_id') ?: Arr::get($params, 'clientId'))
+                        )
                     )
                 )
-            )
-        );
+            );
+        }
         parent::__construct($params);
     }
 
@@ -115,18 +119,30 @@ class Inter extends AbstractAPI
         $retorno = $this->oAuth2()->post($this->url('create'), $data);
         $boleto->setID($retorno->body->codigoSolicitacao);
 
+        $tentativas = 0;
+        $maxTentativas = 10;
         do {
+            $tentativas++;
             $show = $this->retrieveID($boleto->getID());
-            if ($show->cobranca->situacao != 'A_RECEBER') {
-                usleep(500000); // ~0.5s
-                continue;
+            $situacao = $show->cobranca->situacao ?? null;
+
+            if ($situacao === 'A_RECEBER') {
+                $boleto->setNossoNumero($show->boleto->nossoNumero);
+                if (isset($show->pix)) {
+                    $boleto->setPixQrCode($show->pix->pixCopiaECola);
+                }
+
+                return $boleto;
             }
 
-            $boleto->setNossoNumero($show->boleto->nossoNumero);
-            if (isset($show->pix)) {
-                $boleto->setPixQrCode($show->pix->pixCopiaECola);
+            if (in_array($situacao, ['CANCELADO', 'EXPIRADO', 'RECUSADO', 'REJEITADO'], true)) {
+                throw new HttpException(sprintf('Cobrança %s retornou situação terminal: %s', $boleto->getID(), $situacao));
             }
-        } while ($show->cobranca->situacao != 'A_RECEBER');
+
+            if ($tentativas < $maxTentativas) {
+                usleep(500000); // ~0.5s
+            }
+        } while ($tentativas < $maxTentativas);
 
         return $boleto;
     }

@@ -2157,7 +2157,7 @@ abstract class AbstractBoleto implements BoletoContract
                     }
                     break;
                 case self::TIPO_CHAVEPIX_ALEATORIA:
-                    if (! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $this->getPixChave())) {
+                    if (! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $this->getPixChave())) {
                         throw new ValidationException(sprintf('Chave do tipo ALEATÓRIA é invalida: %s', $this->getPixChave()));
                     }
                     break;

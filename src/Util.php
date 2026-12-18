@@ -51,7 +51,7 @@ final class Util
         '070' => 'BRB - Banco de Brasília S.A.',
         '072' => 'Banco Rural Mais S.A.',
         '073' => 'BB Banco Popular do Brasil S.A.',
-        '074' => 'Banco J. 074 S.A.',
+        '074' => 'Banco J. Safra S.A.',
         '077' => 'Banco Inter S.A.',
         '078' => 'BES Investimento do Brasil S.A.-Banco de Investimento',
         '079' => 'Banco Original do Agronegócio S.A.',
@@ -99,7 +99,7 @@ final class Util
         '394' => 'Banco Bradesco Financiamentos S.A.',
         '399' => 'HSBC Bank Brasil S.A.',
         '409' => 'UNIBANCO - União de Bancos Brasileiros S.A.',
-        '422' => 'Banco 422 S.A.',
+        '422' => 'Banco Safra S.A.',
         '435' => 'Delcred SCD S.A',
         '453' => 'Banco Rural S.A.',
         '456' => 'Banco de Tokyo-Mitsubishi UFJ Brasil S.A.',
@@ -527,8 +527,8 @@ final class Util
      */
     public static function fatorVencimento($date, $format = 'Y-m-d')
     {
-        $date = ($date instanceof Carbon) ? $date : Carbon::createFromFormat($format, $date)->setTime(0, 0, 0);
-        $fator = (new Carbon('1997-10-07'))->diffInDays($date);
+        $date = ($date instanceof Carbon) ? $date->copy()->startOfDay() : Carbon::createFromFormat($format, $date)->startOfDay();
+        $fator = (int) (new Carbon('1997-10-07'))->startOfDay()->diffInDays($date);
         $limit = $fator % 9000;
         if ($limit >= 1000) {
             return $limit;
@@ -811,7 +811,7 @@ final class Util
      * @return string
      * @throws ValidationException
      */
-    public static function remove($i, $f, &$array)
+    public static function remove($i, $f, &$array, $tamanhoLinha = 400)
     {
         if (is_string($array)) {
             $array = preg_split('//u', rtrim($array, chr(10) . chr(13) . "\n" . "\r"), -1, PREG_SPLIT_NO_EMPTY);
@@ -819,8 +819,8 @@ final class Util
 
         $i--;
 
-        if ($i > 398 || $f > 400) {
-            throw new ValidationException('$ini ou $fim ultrapassam o limite máximo de 400');
+        if ($i > ($tamanhoLinha - 2) || $f > $tamanhoLinha) {
+            throw new ValidationException('$ini ou $fim ultrapassam o limite máximo de ' . $tamanhoLinha);
         }
 
         if ($f < $i) {
@@ -1265,9 +1265,9 @@ final class Util
      */
     public static function formatarUUID($uuid)
     {
-        $uuidNew = self::onlyNumbers($uuid);
-        if (preg_match('/[a-zA-Z0-9]{32}/', $uuidNew)) {
-            return Util::maskString($uuidNew, '########-####-####-####-############');
+        $uuidNew = self::onlyAlphanumber($uuid);
+        if (preg_match('/^[a-fA-F0-9]{32}$/', $uuidNew)) {
+            return Util::maskString(strtolower($uuidNew), '########-####-####-####-############');
         }
 
         return $uuid;
@@ -1309,7 +1309,7 @@ final class Util
                 }
             }
 
-            return '6304' . strtoupper(dechex($resultado));
+            return '6304' . str_pad(strtoupper(dechex($resultado)), 4, '0', STR_PAD_LEFT);
         };
 
         $line = function ($id, $value) {
@@ -1337,8 +1337,8 @@ final class Util
             $payload .= $line('54', $valor);
         }
         $payload .= $line('58', 'BR');
-        $payload .= $line('59', Util::normalizeChars($beneficiario->getNome()));
-        $payload .= $line('60', Util::normalizeChars($beneficiario->getCidade()));
+        $payload .= $line('59', mb_substr(Util::normalizeChars($beneficiario->getNome()), 0, 25));
+        $payload .= $line('60', mb_substr(Util::normalizeChars($beneficiario->getCidade()), 0, 15));
         $payload .= $line('62', $txId);
 
         return $payload . $crc16($payload);

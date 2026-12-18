@@ -160,7 +160,7 @@ class Caixa extends AbstractRemessa implements RemessaContract
         $this->add(119, 126, $boleto->getDataVencimento()->copy()->addDays($boleto->getJurosApos() === false ? 1 : (int) $boleto->getJurosApos())->format('dmY'));
         $this->add(127, 141, Util::formatCnab('9', $boleto->getJuros(), 15, 2)); //Taxa mensal
         $this->add(142, 142, $boleto->getDesconto() > 0 ? '1' : '0'); // 0 = Sem Desconto, 1 = Valor Fixo até a data informada, 2 = Percentual até a data informada
-        $this->add(143, 150, $boleto->getDesconto() > 0 ? $boleto->getDataDesconto()->format('dmY') : '00000000');
+        $this->add(143, 150, ($boleto->getDesconto() > 0 && $boleto->getDataDesconto()) ? $boleto->getDataDesconto()->format('dmY') : '00000000');
         $this->add(151, 165, Util::formatCnab('9', $boleto->getDesconto(), 15, 2));
         $this->add(166, 180, Util::formatCnab('9', 0, 15, 2));
         $this->add(181, 195, Util::formatCnab('9', 0, 15, 2));
@@ -171,7 +171,8 @@ class Caixa extends AbstractRemessa implements RemessaContract
         }
         $this->add(222, 223, Util::formatCnab('9', $boleto->getDiasProtesto(), 2));
         $this->add(224, 224, $boleto->getDiasProtesto() > 0 ? '2' : '1'); // '1' = Baixar/Devolver / 2' = Não Baixar / Não Devolver (NÃO TRATADO PELO BANCO)
-        $this->add(225, 227, Util::formatCnab('9', $boleto->getDiasBaixaAutomatica(), 3));  //Se informado 000 será baixado no dia posterior do vencimento. Se for informado '' será baixado 5 dias após o vencimento, se não será baixado os dias informados
+        $diasBaixa = (int) $boleto->getDiasBaixaAutomatica();
+        $this->add(225, 227, $diasBaixa > 0 ? Util::formatCnab('9', $diasBaixa, 3) : '');  // '' = padrão Caixa (5 dias); 000 = D+1; >0 = dias informados
         $this->add(228, 229, Util::formatCnab('9', $boleto->getMoeda(), 2));
         $this->add(230, 239, '0000000000');
         $this->add(240, 240, '');
@@ -247,8 +248,6 @@ class Caixa extends AbstractRemessa implements RemessaContract
         $this->add(9, 13, Util::formatCnab('9', $this->iRegistrosLote, 5));
         $this->add(14, 14, 'R');
         $this->add(15, 15, '');
-        $this->add(67, 74, $boleto->getMulta() > 0 ?  $boleto->getDataVencimento()->copy()->addDays($boleto->getMultaApos())->format('dmY') : '00000000');
-        
         $this->add(16, 17, self::OCORRENCIA_REMESSA);
         if ($boleto->getStatus() == $boleto::STATUS_BAIXA) {
             $this->add(16, 17, self::OCORRENCIA_PEDIDO_BAIXA);
